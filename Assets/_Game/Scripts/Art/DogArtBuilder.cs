@@ -215,7 +215,7 @@ namespace PawfectPark.Art
             float sl = v.SnoutLength + D * 0.32f;
             float sh = v.SnoutHeight * (D / 0.85f);
             var snoutCenter = new Vector2(D * 0.1f + sl * 0.5f, -D * 0.14f);
-            Color snoutCol = v.MuzzleLight ? sec : ((v.Pattern & CoatPattern.Mask) != 0 ? pat : prim);
+            Color snoutCol = v.MuzzleLight ? sec : ((v.Pattern & CoatPattern.Mask) != 0 ? Color.Lerp(pat, prim, 0.3f) : prim);
 
             rig.Tongue = Part(head, "Tongue", ProceduralShapes.BoxFor(new Vector2(0.11f, 0.2f), 1f), new Vector2(0.11f * D / 0.85f, 0.2f * D / 0.85f),
                 new Vector2(snoutCenter.x + sl * 0.12f, snoutCenter.y - sh * 0.45f), new Vector2(0, -0.06f), v.Tongue, SlotTongue);

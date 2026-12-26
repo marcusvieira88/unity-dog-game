@@ -286,7 +286,8 @@ namespace PawfectPark.UI
             var b = dog.Breed;
             int level = Game.Affection.Level(b.Index);
             dogName.text = b.Name;
-            dogTier.text = $"{GameBalance.TierLabel(b.Tier)} · {GameBalance.TierBasePoints[(int)b.Tier]} pt per pet";
+            int per = GameBalance.TierBasePoints[(int)b.Tier];
+            dogTier.text = $"{GameBalance.TierLabel(b.Tier)} · {per} {(per == 1 ? "pt" : "pts")} per pet";
             affectionLabel.text = level >= GameBalance.MaxAffectionLevel ? "Affection MAX" : $"Affection Lv {level}";
             dogPortrait.sprite = Game.Portraits.Get(b.Index);
         }

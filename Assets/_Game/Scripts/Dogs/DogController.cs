@@ -14,15 +14,18 @@ namespace PawfectPark.Dogs
     /// </summary>
     public sealed class DogController : MonoBehaviour
     {
-        /// <summary>World size multiplier applied on top of each breed's own scale.</summary>
-        public const float GlobalScale = 1.5f;
+        /// <summary>
+        /// On-screen size for a breed. The range is compressed (toy ≈ 0.95, giant ≈ 1.64) so tiny dogs stay
+        /// tappable and giants still fit in the park; the breeds' own proportions add the rest of the difference.
+        /// </summary>
+        public static float DisplayScale(BreedVisual v) => 0.62f + 0.72f * v.Scale;
 
         public BreedDefinition Breed { get; private set; }
         public DogRig Rig { get; private set; }
         public bool IsBusy => trickRoutine != null;
         public bool IsSelected { get; private set; }
 
-        public Vector3 HeadWorldPosition => Rig.Head.position + Vector3.up * (Rig.HeadSize * 0.3f * Breed.Visual.Scale * GlobalScale);
+        public Vector3 HeadWorldPosition => Rig.Head.position + Vector3.up * (Rig.HeadSize * 0.3f * DisplayScale(Breed.Visual));
 
         SortingGroup sortingGroup;
         Vector2 target;
@@ -139,7 +142,7 @@ namespace PawfectPark.Dogs
             {
                 Vector2 pos = transform.position;
                 Vector2 delta = target - pos;
-                float speed = (0.9f + Breed.Visual.Scale * 0.6f) * (Time.time < happyUntil ? 1.3f : 1f);
+                float speed = (0.9f + DisplayScale(Breed.Visual) * 0.5f) * (Time.time < happyUntil ? 1.3f : 1f);
                 if (delta.magnitude < 0.05f)
                 {
                     PickIdle();
@@ -178,7 +181,7 @@ namespace PawfectPark.Dogs
         {
             // things lower on screen are closer to the camera → slightly bigger
             float depth = 1f + (-transform.position.y - 2f) * 0.07f;
-            float s = Breed.Visual.Scale * GlobalScale * depth * poseDepthScale;
+            float s = DisplayScale(Breed.Visual) * depth * poseDepthScale;
             float turn = Mathf.Abs(turnAmount) < 0.15f ? 0.15f * Mathf.Sign(turnAmount == 0 ? 1 : turnAmount) : turnAmount;
             transform.localScale = new Vector3(s * turn, s, 1f);
         }
