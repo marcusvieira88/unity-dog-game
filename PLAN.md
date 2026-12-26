@@ -148,7 +148,7 @@ Each milestone is one or more commits on `main`. A feature branch plus PR is opt
 
 ---
 
-## 6. SDK integration hooks (prepared in G7, used in SDK phase S6)
+## 6. SDK integration hooks (prepared in G7, used in SDK phase S6, done)
 
 ```csharp
 // The game exposes these; the SDK never reaches into game internals.
@@ -161,7 +161,7 @@ public interface IRewardSink {
 public interface IAdPlacementHost {
     RectTransform BannerSlot { get; }        // bottom of the Collection screen
     Button BoostButtonSlot { get; }          // "2x points" rewarded-ad button on Park
-    event Action InterstitialOpportunity;    // raised after every 3rd unlock
+    event Action InterstitialOpportunity;    // after every 3rd unlock, once no popup is open
 }
 ```
 
@@ -169,6 +169,13 @@ The SDK glue finds these through `GameIntegration.RewardSink` / `GameIntegration
 (and the `GameIntegration.Ready` event). The last 128 grant ids are stored in the save file.
 
 Reward types the game will understand: `points` (flat amount), `boost_2x` (sets `globalBoost` to 2 for N seconds), `treat` (an instant affection bump on the selected dog).
+
+**How S6 used them:** `Assets/_Game/Scripts/Ads/AdsBridge.cs` (assembly `PawfectPark.Ads`) attaches once `GameIntegration` is ready and:
+- shows `BoostButtonSlot` as a "WATCH AD" button labelled with the loaded ad's reward;
+- shows an interstitial on `InterstitialOpportunity` (only if one is already loaded, never making the player wait);
+- activates `BannerSlot` (the collection grid shrinks to make room) and lets the SDK render and rotate banners;
+- sets `Time.timeScale = 0` while a full-screen ad is open;
+- credits grants through `IRewardSink` (which now saves immediately) and only then acknowledges them.
 
 ---
 

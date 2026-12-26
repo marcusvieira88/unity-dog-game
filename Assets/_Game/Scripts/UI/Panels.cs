@@ -48,6 +48,8 @@ namespace PawfectPark.UI
             // scroll view
             var view = UiKit.Image(panel, "Viewport", Color.white).rectTransform;
             view.Stretch(36, 36, 150, 36);
+            // When an integration shows the banner slot, lift the grid so the banner never covers dogs.
+            BannerSlot.gameObject.AddComponent<ReserveSpaceWhileActive>().Init(view, 142f);
             view.gameObject.AddComponent<RectMask2D>();
             view.GetComponent<Image>().raycastTarget = true;
             view.GetComponent<Image>().color = new Color(1, 1, 1, 0.001f);
@@ -302,6 +304,31 @@ namespace PawfectPark.UI
             }
             Close();
             Object.FindAnyObjectByType<GameBootstrap>()?.ResetProgress();
+        }
+    }
+
+    /// <summary>Raises a sibling's bottom edge while this object is active, and restores it when hidden.</summary>
+    public sealed class ReserveSpaceWhileActive : MonoBehaviour
+    {
+        RectTransform target;
+        float reserved, originalBottom;
+
+        public void Init(RectTransform target, float reservedBottom)
+        {
+            this.target = target;
+            reserved = reservedBottom;
+            originalBottom = target.offsetMin.y;
+            if (isActiveAndEnabled) OnEnable();
+        }
+
+        void OnEnable()
+        {
+            if (target != null) target.offsetMin = new Vector2(target.offsetMin.x, Mathf.Max(originalBottom, reserved));
+        }
+
+        void OnDisable()
+        {
+            if (target != null) target.offsetMin = new Vector2(target.offsetMin.x, originalBottom);
         }
     }
 }

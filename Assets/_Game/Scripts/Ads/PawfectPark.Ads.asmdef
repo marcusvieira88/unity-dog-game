@@ -1,0 +1,15 @@
+{
+    "name": "PawfectPark.Ads",
+    "rootNamespace": "PawfectPark.Ads",
+    "references": [
+        "PawfectPark",
+        "Marcusvieira88.GameAds",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": false,
+    "noEngineReferences": false
+}

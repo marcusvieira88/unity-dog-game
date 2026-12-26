@@ -43,6 +43,7 @@ namespace PawfectPark.UI
         CollectionView collection;
         NewFriendPopup newFriend;
         SettingsPanel settings;
+        bool interstitialPending;
 
         public event Action InterstitialOpportunity;
         public RectTransform BannerSlot => collection.BannerSlot;
@@ -91,7 +92,8 @@ namespace PawfectPark.UI
             GameEvents.SelectedDogChanged += _ => RefreshTrickBar();
             GameEvents.AffectionLevelUp += (_, __) => RefreshTrickBar();
             GameEvents.YardChanged += () => collection.RefreshIfOpen();
-            GameEvents.InterstitialOpportunity += () => InterstitialOpportunity?.Invoke();
+            // Hold the opportunity until popups (like "New friend!") are dismissed: that is the natural pause.
+            GameEvents.InterstitialOpportunity += () => interstitialPending = true;
 
             shownPoints = Game.Score.Points;
             RefreshAll();
@@ -295,6 +297,12 @@ namespace PawfectPark.UI
         void Update()
         {
             if (Game.Score == null) return;
+
+            if (interstitialPending && !IsModalOpen)
+            {
+                interstitialPending = false;
+                InterstitialOpportunity?.Invoke();
+            }
 
             // points counter rolls up
             long target = Game.Score.Points;

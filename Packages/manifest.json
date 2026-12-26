@@ -47,6 +47,7 @@
     "com.unity.modules.vr": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0",
-    "com.unity.pipeline": "1.2.0"
+    "com.unity.pipeline": "1.2.0",
+    "com.marcusvieira88.gamesdk": "https://github.com/marcusvieira88/game-sdk.git?path=/unity/com.marcusvieira88.gamesdk#v0.1.0"
   }
 }

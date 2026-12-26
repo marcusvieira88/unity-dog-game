@@ -29,4 +29,18 @@ File → Build Profiles → macOS → Build. The output goes to `Builds/` (ignor
 See [PLAN.md](PLAN.md) for the design, architecture and milestones.
 
 ## Ads integration
-The game exposes small integration interfaces (`IRewardSink`, `IAdPlacementHost`) so an ads SDK can plug in without touching game code.
+Ads come from the [Game SDK](https://github.com/marcusvieira88/game-sdk), installed as a Unity package from Git (`Packages/manifest.json`):
+
+```
+https://github.com/marcusvieira88/game-sdk.git?path=/unity/com.marcusvieira88.gamesdk#v0.1.0
+```
+
+| Format | Where |
+| --- | --- |
+| Rewarded | **WATCH AD** button on the park (bottom right), shown whenever an ad is ready. It pays points, a 2x boost or a dog treat, depending on the campaign |
+| Interstitial | After every 3rd unlock, once the "New friend!" popup is closed |
+| Banner | Bottom of the Collection screen |
+
+To see ads, run the API from the game-sdk repo first (`cd api && npm install && npm run start:dev`). Without it the game plays normally, with no ads; the SDK reconnects on its own when the API comes up.
+
+The game only exposes small hooks (`IRewardSink`, `IAdPlacementHost`, `GameIntegration`). The glue lives in `Assets/_Game/Scripts/Ads/AdsBridge.cs`, a separate assembly: delete that folder and the package, and the game builds and plays without ads. Rewards are de-duplicated by grant id and saved before they're acknowledged. Automated tests run with ads off.

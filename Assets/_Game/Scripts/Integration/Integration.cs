@@ -7,7 +7,8 @@ namespace PawfectPark.Integration
 {
     /// <summary>
     /// Credits rewards granted by an external system (for example an ads SDK).
-    /// Implementations must be idempotent per <c>grantId</c>.
+    /// Implementations must be idempotent per <c>grantId</c> and persist the credit before returning,
+    /// so the caller can safely acknowledge the grant afterwards.
     /// </summary>
     public interface IRewardSink
     {
@@ -24,7 +25,7 @@ namespace PawfectPark.Integration
         /// <summary>"2x points" button on the Park screen (hidden until used).</summary>
         Button BoostButtonSlot { get; }
 
-        /// <summary>Raised at a natural pause (after every 3rd unlock) where an interstitial fits.</summary>
+        /// <summary>Raised at a natural pause (after every 3rd unlock, once its popup is closed) where an interstitial fits.</summary>
         event Action InterstitialOpportunity;
     }
 
@@ -88,7 +89,9 @@ namespace PawfectPark.Integration
 
             seen.Add(grantId);
             if (seen.Count > RememberedGrants) seen.RemoveRange(0, seen.Count - RememberedGrants);
-            Game.Dirty = true;
+            // Persist now: once we return, the grant gets acknowledged and won't be delivered again.
+            Game.SaveService?.Save(Game.Save);
+            Game.Dirty = false;
             return true;
         }
     }
