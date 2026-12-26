@@ -14,6 +14,17 @@ unity open .          # or open the folder from Unity Hub
 ```
 Open `Assets/_Game/Scenes/Park.unity` and press Play.
 
+## How to play
+- **Tap a dog** to pet it. Quick pets build a combo (up to x3).
+- **Tricks** (Sit, Paw, Roll Over, Jump, Spin, Play Dead) pay more but have cooldowns. They unlock as the dog's affection grows.
+- **New breeds** join the park as your points grow. Open **Collection** to choose which dogs (up to 4) are in the park.
+
+## Tests
+Unity Test Runner: **EditMode** (game logic) and **PlayMode** (boot + core loop smoke test).
+
+## Build (macOS)
+File → Build Profiles → macOS → Build. The output goes to `Builds/` (ignored by git).
+
 ## Project layout
 See [PLAN.md](PLAN.md) for the design, architecture and milestones.
 

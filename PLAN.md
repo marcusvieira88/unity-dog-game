@@ -69,22 +69,28 @@ Unlock thresholds follow `threshold(i) = round(25 × 1.22^(i-1))`, curve-tuned i
 
 ```
 Assets/_Game/
-  Scripts/
-    Core/        GameBootstrap, GameEvents (static event bus), ServiceLocator
-    Data/        BreedDefinition (SO), BreedVisual, BreedDatabase (SO), GameBalance (SO), TrickDefinition (SO)
-    Systems/     ScoreService, UnlockService, AffectionService, ComboTracker, TrickService, SaveService
-    Dogs/        DogController, DogRig (part hierarchy), DogAnimator (procedural anims), DogSpawner, YardManager
-    Art/         ProceduralShapes (runtime sprite cache), DogArtBuilder, ParkBackground
-    UI/          HudView, TrickBar, CollectionView, BreedCard, NewFriendPopup, FloatingText, Toasts
-    Integration/ IRewardSink, IAdPlacementHost   <- hooks for the SDK (section 6)
-    Util/        Tween, Easing, Pool<T>, Rng
-  Editor/        BreedDatabaseGenerator (creates the 50 SOs from a table), ArtPreviewWindow
-  Data/          Breeds/*.asset, GameBalance.asset
-  Scenes/        Boot.unity, Park.unity
-Tests/
-  EditMode/      ScoreFormulaTests, UnlockThresholdTests, SaveRoundTripTests, ComboTests
-  PlayMode/      ParkSmokeTest (boot, pet a dog, points go up)
+  Scripts/                 (assembly: PawfectPark)
+    Core/        GameBootstrap (entry point, builds everything in code), Game (service locator),
+                 GameEvents (static event bus), GameFlow (pet / trick / reward → points, affection, unlocks)
+    Data/        BreedTypes (BreedDefinition, BreedVisual, enums), BreedCatalog (the 50 breeds as a C# table),
+                 GameBalance (all tunable numbers), Tricks (6 trick definitions)
+    Systems/     ScoreService, ComboTracker, AffectionService, UnlockService, TrickService, SaveData/SaveService
+    Dogs/        DogController (wander, pet reaction, procedural trick animations), YardManager
+    Art/         ProceduralShapes (runtime sprite cache), DogArtBuilder (rig), ParkBackground, PortraitCache
+    UI/          UiKit (code-built uGUI widgets), UiRoot (HUD, trick bar, toasts), Panels (Collection,
+                 New friend popup, Settings)
+    Fx/          FxManager (pooled particles, floating text, camera punch), AudioService (synthesised SFX)
+    Integration/ IRewardSink, IAdPlacementHost, GameIntegration, GameRewardSink   <- hooks for the SDK
+    Util/        Tween, Ease, Fmt, ColorUtil
+  Scenes/        Park.unity (contains only the GameBootstrap and a camera)
+Assets/Tests/
+  EditMode/      catalog, score formula, combo, affection, unlocks, tricks, save round-trip (13 tests)
+  PlayMode/      ParkSmokeTest: boot, pet, trick, reward de-duplication, unlock, boost
 ```
+
+**Implementation notes (changes from the first draft):** the breeds and balance values are plain C# tables
+instead of ScriptableObjects. With 50 entries a code table is easier to diff and review, and no Editor
+generator is needed. A single Park scene replaces Boot + Park.
 
 **Principles**
 - Systems are plain C# classes (testable). MonoBehaviours are thin views.
@@ -125,7 +131,7 @@ An Editor window (`ArtPreviewWindow`) shows all 50 breeds in a grid for quick tu
 
 ---
 
-## 5. Milestones
+## 5. Milestones (G0–G7 done)
 
 | # | Milestone | Done when |
 |---|---|---|
@@ -148,7 +154,8 @@ Each milestone is one or more commits on `main`. A feature branch plus PR is opt
 // The game exposes these; the SDK never reaches into game internals.
 public interface IRewardSink {
     // Credit a reward the SDK granted. grantId is used for de-duplication.
-    void GrantReward(string grantId, string rewardType, long amount);
+    // Returns true if credited now, false for duplicates or unknown reward types.
+    bool GrantReward(string grantId, string rewardType, long amount);
 }
 
 public interface IAdPlacementHost {
@@ -158,6 +165,9 @@ public interface IAdPlacementHost {
 }
 ```
 
+The SDK glue finds these through `GameIntegration.RewardSink` / `GameIntegration.PlacementHost`
+(and the `GameIntegration.Ready` event). The last 128 grant ids are stored in the save file.
+
 Reward types the game will understand: `points` (flat amount), `boost_2x` (sets `globalBoost` to 2 for N seconds), `treat` (an instant affection bump on the selected dog).
 
 ---
@@ -165,4 +175,4 @@ Reward types the game will understand: `points` (flat amount), `boost_2x` (sets 
 ## 7. Decisions
 - **Name:** Pawfect Park.
 - **Platform:** macOS only for now.
-- **Audio:** procedural sounds are a stretch goal in G6; skip them if time is short.
+- **Audio:** procedural sounds included (generated with `AudioClip.Create`).

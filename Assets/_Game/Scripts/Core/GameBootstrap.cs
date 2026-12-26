@@ -20,6 +20,9 @@ namespace PawfectPark.Core
     [DefaultExecutionOrder(-100)]
     public sealed class GameBootstrap : MonoBehaviour
     {
+        /// <summary>Tests set this to keep the player's real save untouched.</summary>
+        public static string SavePathOverride;
+
         const float AutosaveInterval = 5f;
         float nextAutosave;
         Camera cam;
@@ -32,7 +35,7 @@ namespace PawfectPark.Core
             GameIntegration.Clear();
 
             // ---- data + systems
-            Game.SaveService = new SaveService(SaveService.DefaultPath);
+            Game.SaveService = new SaveService(SavePathOverride ?? SaveService.DefaultPath);
             Game.Save = Game.SaveService.Load();
             Game.Score = new ScoreService(Game.Save, () => Time.time);
             Game.Combo = new ComboTracker(() => Time.time);
