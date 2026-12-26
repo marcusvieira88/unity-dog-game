@@ -211,7 +211,8 @@ namespace PawfectPark.UI
 
         public void Toast(string message)
         {
-            if (toastUntil > Time.unscaledTime) { if (toastQueue.Count < 4) toastQueue.Enqueue(message); return; }
+            // The "New friend!" card sits where toasts appear, so hold toasts until it is dismissed.
+            if (toastUntil > Time.unscaledTime || newFriend.IsOpen) { if (toastQueue.Count < 4) toastQueue.Enqueue(message); return; }
             ShowToast(message);
         }
 
@@ -342,10 +343,18 @@ namespace PawfectPark.UI
                 }
             }
 
-            // toast fade
+            // toast fade (a toast interrupted by the "New friend!" card is shown again afterwards)
+            if (newFriend.IsOpen && Time.unscaledTime < toastUntil)
+            {
+                var interrupted = new Queue<string>(toastQueue);
+                toastQueue.Clear();
+                toastQueue.Enqueue(toastText.text);
+                foreach (var m in interrupted) toastQueue.Enqueue(m);
+                toastUntil = 0f;
+            }
             bool showing = Time.unscaledTime < toastUntil;
             toastGroup.alpha = Mathf.MoveTowards(toastGroup.alpha, showing ? 1f : 0f, Time.unscaledDeltaTime * 6f);
-            if (!showing && toastGroup.alpha <= 0.01f && toastQueue.Count > 0) ShowToast(toastQueue.Dequeue());
+            if (!showing && !newFriend.IsOpen && toastGroup.alpha <= 0.01f && toastQueue.Count > 0) ShowToast(toastQueue.Dequeue());
 
             newFriend.Tick();
         }

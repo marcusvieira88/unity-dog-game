@@ -43,6 +43,7 @@ namespace PawfectPark.Ads
         private static void TryAttach()
         {
             if (!GameIntegration.IsReady || FindAnyObjectByType<AdsBridge>() != null) return;
+            if (GameIntegration.PlacementHost is Object hostObject && hostObject == null) return; // destroyed scene
             // Automated tests run with an isolated save; keep them deterministic and off the network.
             if (GameBootstrap.SavePathOverride != null) return;
             new GameObject("AdsBridge").AddComponent<AdsBridge>();
@@ -89,6 +90,11 @@ namespace PawfectPark.Ads
 
         private void Update()
         {
+            if (watchButton == null) // the game's UI was destroyed (scene unloaded): detach
+            {
+                Destroy(gameObject);
+                return;
+            }
             var show = !fullscreenAdOpen && GameSdk.IsAdReady(AdPlacement.Rewarded);
             if (watchButton.gameObject.activeSelf != show) watchButton.gameObject.SetActive(show);
             if (show && watchLabel != null) watchLabel.text = "<size=60%>WATCH AD</size>\n" + Describe(readyReward);

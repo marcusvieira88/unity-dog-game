@@ -154,5 +154,8 @@ namespace PawfectPark.Core
         }
 
         void OnApplicationQuit() => SaveNow();
+
+        // The hooks point at this scene's objects; withdraw them when the scene goes away.
+        void OnDestroy() => GameIntegration.Clear();
     }
 }
