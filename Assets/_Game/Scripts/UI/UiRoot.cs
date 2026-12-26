@@ -21,7 +21,7 @@ namespace PawfectPark.UI
         RectTransform root;
 
         // HUD
-        TextMeshProUGUI pointsText, comboText, boostText, nextName, nextPoints, collectionLabel, hintText;
+        TextMeshProUGUI pointsText, comboText, boostText, nextTitle, nextName, nextPoints, collectionLabel, hintText;
         Image nextBar, nextPortrait, pawIcon;
         long shownPoints;
         float pointsPop;
@@ -40,15 +40,28 @@ namespace PawfectPark.UI
         readonly Queue<string> toastQueue = new Queue<string>();
 
         Button boostButton;
+        Button offersButton;
         CollectionView collection;
         NewFriendPopup newFriend;
         SettingsPanel settings;
+        MissionsPanel missions;
+        DogDetailPanel dogDetail;
         bool interstitialPending;
+
+        // missions
+        TextMeshProUGUI missionsLabel;
+        Image missionsBadge;
+        TextMeshProUGUI missionsBadgeText;
+        RectTransform captionBar;
+        TextMeshProUGUI captionTitle, captionLine;
+        float nextMissionRefresh;
+        readonly List<GameObject> menuButtons = new List<GameObject>();
 
         public event Action InterstitialOpportunity;
         public RectTransform BannerSlot => collection.BannerSlot;
         public Button BoostButtonSlot => boostButton;
-        public bool IsModalOpen => collection.IsOpen || newFriend.IsOpen || settings.IsOpen;
+        public Button OffersButtonSlot => offersButton;
+        public bool IsModalOpen => collection.IsOpen || newFriend.IsOpen || settings.IsOpen || missions.IsOpen || dogDetail.IsOpen;
 
         sealed class TrickButton
         {
@@ -83,7 +96,12 @@ namespace PawfectPark.UI
             BuildBoostSlot();
             BuildToast();
 
+            BuildCaptionBar();
             collection = new CollectionView(root);
+            missions = new MissionsPanel(root);
+            dogDetail = new DogDetailPanel(root);
+            collection.DogClicked = b => dogDetail.Open(b);
+            dogDetail.Changed = () => collection.RefreshIfOpen();
             settings = new SettingsPanel(root);
             newFriend = new NewFriendPopup(root);
             toastRoot.SetAsLastSibling(); // toasts float above every panel
@@ -96,6 +114,7 @@ namespace PawfectPark.UI
             GameEvents.InterstitialOpportunity += () => interstitialPending = true;
 
             shownPoints = Game.Score.Points;
+            pointsText.text = Fmt.Points(shownPoints);   // a loaded save shows its points straight away
             RefreshAll();
         }
 
@@ -126,8 +145,8 @@ namespace PawfectPark.UI
             nextPortrait = UiKit.Image(portraitBg.transform, "Portrait", Color.black, null);
             nextPortrait.preserveAspect = true;
             nextPortrait.rectTransform.Stretch(4, 4, 4, 4);
-            var nextTitle = UiKit.Text(next, "NextTitle", "Next friend", 24, UiKit.InkSoft, TextAlignmentOptions.Left, FontStyles.Normal);
-            nextTitle.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(136, -14), new Vector2(300, 30));
+            nextTitle = UiKit.Text(next, "NextTitle", "Next friend", 24, UiKit.InkSoft, TextAlignmentOptions.Left, FontStyles.Normal);
+            nextTitle.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(136, -14), new Vector2(480, 30));
             nextName = UiKit.Text(next, "NextName", "???", 34, UiKit.Ink, TextAlignmentOptions.Left);
             nextName.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(136, -42), new Vector2(300, 40));
             nextPoints = UiKit.Text(next, "NextPoints", "", 28, UiKit.Orange, TextAlignmentOptions.Right);
@@ -138,8 +157,65 @@ namespace PawfectPark.UI
             // collection + settings (top-right)
             var colBtn = UiKit.Button(root, "CollectionButton", "Collection", UiKit.Blue, () => collection.Open(), out collectionLabel, 32);
             ((RectTransform)colBtn.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -24), new Vector2(300, 92));
+            collectionLabel.enableAutoSizing = true;
+            collectionLabel.fontSizeMin = 20;
+            collectionLabel.fontSizeMax = 32;
             var setBtn = UiKit.Button(root, "SettingsButton", "Settings", UiKit.InkSoft, () => settings.Open(), 28);
             ((RectTransform)setBtn.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -128), new Vector2(300, 64));
+
+            var misBtn = UiKit.Button(root, "MissionsButton", "Missions", UiKit.Green, () => missions.Open(), out missionsLabel, 32);
+            ((RectTransform)misBtn.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -208), new Vector2(300, 92));
+            missionsLabel.enableAutoSizing = true;
+            missionsLabel.fontSizeMin = 20;
+            missionsLabel.fontSizeMax = 32;
+            menuButtons.Add(colBtn.gameObject);
+            menuButtons.Add(setBtn.gameObject);
+            menuButtons.Add(misBtn.gameObject);
+            missionsBadge = UiKit.Image(misBtn.transform, "Badge", UiKit.Red, Art.ProceduralShapes.Circle);
+            missionsBadge.rectTransform.Place(new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(10, -8), new Vector2(46, 46));
+            missionsBadgeText = UiKit.Text(missionsBadge.transform, "Count", "", 26, Color.white);
+            missionsBadgeText.rectTransform.Stretch();
+        }
+
+        /// <summary>While a mission plays, the trick bar makes way for a caption that tells the story.</summary>
+        void BuildCaptionBar()
+        {
+            var bar = UiKit.Panel(root, "MissionCaption", UiKit.Cream).rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(1560, 168));
+            captionBar = bar;
+            captionTitle = UiKit.Text(bar, "Title", "", 28, UiKit.Orange);
+            captionTitle.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -18), new Vector2(1400, 36));
+            captionLine = UiKit.Text(bar, "Line", "", 46, UiKit.Ink);
+            captionLine.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 32), new Vector2(1460, 70));
+            captionLine.enableAutoSizing = true;
+            captionLine.fontSizeMin = 26;
+            captionLine.fontSizeMax = 46;
+            bar.gameObject.SetActive(false);
+        }
+
+        public void ShowMissionCaption(string title, string line)
+        {
+            captionBar.gameObject.SetActive(true);
+            trickBar.gameObject.SetActive(false);
+            foreach (var b in menuButtons) b.SetActive(false);   // no menus while the team is at work
+            captionTitle.text = title;
+            captionLine.text = line;
+        }
+
+        public void HideMissionCaption()
+        {
+            if (captionBar == null) return;
+            captionBar.gameObject.SetActive(false);
+            trickBar.gameObject.SetActive(true);
+            foreach (var b in menuButtons) b.SetActive(true);
+            RefreshAll();
+        }
+
+        void RefreshMissionsButton()
+        {
+            int n = Game.Missions?.NewCount ?? 0;
+            missionsBadge.gameObject.SetActive(n > 0);
+            missionsBadgeText.text = n.ToString();
+            missionsLabel.text = $"Missions  {Game.Missions?.DoneCount ?? 0}/{Missions.All.Length}";
         }
 
         void BuildTrickBar()
@@ -162,7 +238,7 @@ namespace PawfectPark.UI
             affectionBar = UiKit.Bar(bar, "AffectionBar", UiKit.CreamDark, UiKit.Pink);
             ((RectTransform)affectionBar.transform.parent).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(166, 20), new Vector2(310, 26));
 
-            hintText = UiKit.Text(bar, "Hint", "Tap a dog to pet it!", 30, UiKit.InkSoft, TextAlignmentOptions.Center, FontStyles.Normal);
+            hintText = UiKit.Text(bar, "Hint", "Tap a dog to pet it, or tap the grass to throw a ball!", 30, UiKit.InkSoft, TextAlignmentOptions.Center, FontStyles.Normal);
             hintText.rectTransform.Stretch(500, 20, 20, 20);
 
             float x = 500f;
@@ -195,6 +271,10 @@ namespace PawfectPark.UI
             boostButton = UiKit.Button(root, "BoostSlot", "2x Points", UiKit.Purple, null, 32);
             ((RectTransform)boostButton.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-28, 210), new Vector2(260, 100));
             boostButton.gameObject.SetActive(false); // reserved for an ads integration
+
+            offersButton = UiKit.Button(root, "OffersSlot", "Free points", UiKit.Green, null, 30);
+            ((RectTransform)offersButton.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-28, 326), new Vector2(260, 92));
+            offersButton.gameObject.SetActive(false); // reserved for an ads integration
         }
 
         void BuildToast()
@@ -251,6 +331,8 @@ namespace PawfectPark.UI
             RefreshTrickBar();
             collectionLabel.text = $"Collection  {Game.Unlocks.UnlockedCount}/{BreedCatalog.Count}";
             collection.RefreshIfOpen();
+            missions.RefreshIfOpen();
+            RefreshMissionsButton();
         }
 
         void RefreshNext()
@@ -258,6 +340,7 @@ namespace PawfectPark.UI
             var next = Game.Unlocks.NextLocked;
             if (next == null)
             {
+                nextTitle.text = "Every level complete";
                 nextName.text = "All friends found!";
                 nextPoints.text = "";
                 nextBar.fillAmount = 1f;
@@ -265,9 +348,16 @@ namespace PawfectPark.UI
                 nextPortrait.sprite = Game.Portraits.Get(BreedCatalog.Count - 1);
                 return;
             }
+            int found = 0, inLevel = 0;
+            foreach (var b in BreedCatalog.InLevel(next.Level))
+            {
+                inLevel++;
+                if (Game.Unlocks.IsUnlocked(b.Index)) found++;
+            }
+            nextTitle.text = $"Next friend  ·  Level {next.Level}  ·  {found}/{inLevel} found";
             nextName.text = $"{GameBalance.TierLabel(next.Tier)} dog";
             nextPoints.text = $"{Fmt.Points(next.Threshold)} pts";
-            long prev = next.Index > 0 ? BreedCatalog.Get(next.Index - 1).Threshold : 0;
+            long prev = next.UnlockOrder > 0 ? BreedCatalog.UnlockOrder[next.UnlockOrder - 1].Threshold : 0;
             nextBar.fillAmount = Mathf.InverseLerp(prev, next.Threshold, Game.Score.Points);
             nextPortrait.sprite = Game.Portraits.Get(next.Index);
             nextPortrait.color = new Color(0.25f, 0.18f, 0.14f, 0.85f); // silhouette
@@ -298,6 +388,11 @@ namespace PawfectPark.UI
         void Update()
         {
             if (Game.Score == null) return;
+            if (Time.unscaledTime >= nextMissionRefresh)
+            {
+                nextMissionRefresh = Time.unscaledTime + 0.5f;
+                RefreshMissionsButton();
+            }
 
             if (interstitialPending && !IsModalOpen)
             {

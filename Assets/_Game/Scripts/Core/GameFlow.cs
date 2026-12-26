@@ -62,6 +62,78 @@ namespace PawfectPark.Core
             AfterPointsChanged();
         }
 
+        /// <summary>Two dogs finished playing together: both get a little affection and points.</summary>
+        public void Playtime(DogController a, DogController b, string label)
+        {
+            if (a == null || b == null) return;
+            long total = 0;
+            foreach (var dog in new[] { a, b })
+            {
+                int level = Game.Affection.Level(dog.Breed.Index);
+                total += ScoreService.PetPoints(dog.Breed.Tier, level, 1f, Game.Score.BoostMultiplier) * GameBalance.SocialPointsInPets;
+            }
+            Game.Score.Add(total);
+            var mid = (a.HeadWorldPosition + b.HeadWorldPosition) * 0.5f;
+            Game.Fx.Hearts(mid, 6);
+            Game.Fx.FloatingText(mid + Vector3.up * 0.9f, label, UI.UiKit.Pink, 1.15f);
+            Game.Fx.FloatingPoints(mid + Vector3.up * 0.3f, total, false);
+            Game.Audio.Play(Audio.Sfx.Reward, 1.15f);
+            AddAffection(a, GameBalance.SocialXp);
+            AddAffection(b, GameBalance.SocialXp);
+            AfterPointsChanged();
+        }
+
+        /// <summary>A dog brought the thrown ball back. Better fetchers earn more; a mid-air catch earns a bonus.</summary>
+        public long Fetched(DogController dog, bool caught)
+        {
+            if (dog == null) return 0;
+            var breed = dog.Breed;
+            int stars = breed.Stars(SkillId.Fetching);
+            long pts = ScoreService.PetPoints(breed.Tier, Game.Affection.Level(breed.Index), 1f, Game.Score.BoostMultiplier)
+                       * (GameBalance.FetchPointsInPets + stars) * (caught ? 2 : 1);
+            Game.Score.Add(pts);
+            Game.Fx.FloatingText(dog.HeadWorldPosition + Vector3.up * 0.9f, caught ? "Great catch!" : $"Fetch! {Skills.StarText(stars)}", UI.UiKit.Gold, 1.05f);
+            Game.Fx.FloatingPoints(dog.HeadWorldPosition + Vector3.up * 0.35f, pts, caught);
+            Game.Fx.Hearts(dog.HeadWorldPosition, 3);
+            Game.Audio.Play(Audio.Sfx.Reward, 1.1f);
+            AddAffection(dog, GameBalance.FetchXp);
+            AfterPointsChanged();
+            return pts;
+        }
+
+        /// <summary>A mission finished: pay the team's reward (unlocking new friends) and give each dog affection.</summary>
+        public long CompleteMission(MissionDefinition mission, System.Collections.Generic.IReadOnlyList<BreedDefinition> team)
+        {
+            bool firstTime = !Game.Missions.IsDone(mission.Id);
+            long reward = Game.Missions.Complete(mission, team);
+            foreach (var b in team) Game.Affection.AddXp(b.Index, GameBalance.MissionXp);
+            Game.Score.Add(reward);
+            Game.Fx.Confetti(90);
+            Game.Audio.Play(Audio.Sfx.Unlock);
+            Game.Ui?.Toast(firstTime
+                ? $"Mission complete: {mission.Title}! +{Fmt.Points(reward)} points"
+                : $"{mission.Title} again! +{Fmt.Points(reward)} points");
+            Game.Dirty = true;
+            AfterPointsChanged();
+            return reward;
+        }
+
+        /// <summary>A dog copied a trick it saw another dog do.</summary>
+        public void Copycat(DogController dog, TrickId trickId)
+        {
+            if (dog == null) return;
+            var breed = dog.Breed;
+            var trick = Tricks.Get(trickId);
+            long pts = (long)System.Math.Max(1, System.Math.Round(
+                ScoreService.TrickPoints(breed.Tier, Game.Affection.Level(breed.Index), trick, Game.Score.BoostMultiplier) * GameBalance.CopycatPointsShare));
+            Game.Score.Add(pts);
+            Game.Fx.FloatingText(dog.HeadWorldPosition + Vector3.up * 0.9f, "Copycat!", UI.UiKit.Pink, 1.1f);
+            Game.Fx.FloatingPoints(dog.HeadWorldPosition + Vector3.up * 0.4f, pts, false);
+            Game.Fx.Sparkles(dog.HeadWorldPosition, 6, UI.UiKit.Pink);
+            AddAffection(dog, GameBalance.SocialXp);
+            AfterPointsChanged();
+        }
+
         public void GrantTreat(int xp)
         {
             var dog = Game.Yard.Selected;
@@ -87,6 +159,13 @@ namespace PawfectPark.Core
             Game.Audio.Play(Audio.Sfx.LevelUp);
         }
 
+        static bool IsLevelComplete(int level)
+        {
+            foreach (var b in BreedCatalog.InLevel(level))
+                if (!Game.Unlocks.IsUnlocked(b.Index)) return false;
+            return true;
+        }
+
         void AfterPointsChanged()
         {
             Game.Dirty = true;
@@ -95,6 +174,10 @@ namespace PawfectPark.Core
             {
                 if (Game.Yard.Count < GameBalance.MaxYardDogs) Game.Yard.Add(breed.Index, true);
                 GameEvents.RaiseBreedUnlocked(breed);
+                if (IsLevelComplete(breed.Level))
+                    Game.Ui?.Toast(breed.Level < GameBalance.LevelCount
+                        ? $"Level {breed.Level} complete! Level {breed.Level + 1} friends are on their way."
+                        : "Every level complete! All 50 friends are here.");
 
                 Game.Save.unlocksSinceInterstitial++;
                 if (Game.Save.unlocksSinceInterstitial >= GameBalance.InterstitialEveryNUnlocks)

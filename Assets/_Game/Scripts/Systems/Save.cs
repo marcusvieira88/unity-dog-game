@@ -20,6 +20,8 @@ namespace PawfectPark.Systems
         public int unlocksSinceInterstitial;
         /// <summary>Most recent reward grant ids, used to ignore duplicate deliveries.</summary>
         public List<string> grantedRewardIds = new List<string>();
+        /// <summary>Missions finished at least once (MissionId names, so reordering the enum is safe).</summary>
+        public List<string> missionsDone = new List<string>();
 
         /// <summary>Fills gaps so older or partial saves keep working.</summary>
         public void Normalize(int breedCount)
@@ -28,6 +30,7 @@ namespace PawfectPark.Systems
             yard ??= new List<int>();
             affectionXp ??= new List<int>();
             grantedRewardIds ??= new List<string>();
+            missionsDone ??= new List<string>();
             while (affectionXp.Count < breedCount) affectionXp.Add(0);
             if (!unlocked.Contains(0)) unlocked.Insert(0, 0);
             yard.RemoveAll(i => i < 0 || i >= breedCount || !unlocked.Contains(i));

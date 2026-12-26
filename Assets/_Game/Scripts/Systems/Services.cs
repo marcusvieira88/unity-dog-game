@@ -136,10 +136,11 @@ namespace PawfectPark.Systems
         readonly SaveData save;
         readonly IReadOnlyList<BreedDefinition> catalog;
 
-        public UnlockService(SaveData save, IReadOnlyList<BreedDefinition> catalog)
+        /// <param name="unlockOrder">Breeds in unlock order, normally <see cref="BreedCatalog.UnlockOrder"/>.</param>
+        public UnlockService(SaveData save, IReadOnlyList<BreedDefinition> unlockOrder)
         {
             this.save = save;
-            this.catalog = catalog;
+            catalog = unlockOrder;
         }
 
         public int UnlockedCount => save.unlocked.Count;
@@ -160,7 +161,7 @@ namespace PawfectPark.Systems
             var result = new List<BreedDefinition>();
             foreach (var b in catalog)
             {
-                if (points < b.Threshold) break; // catalog is ordered by threshold
+                if (points < b.Threshold) break; // unlock order is sorted by threshold
                 if (save.unlocked.Contains(b.Index)) continue;
                 save.unlocked.Add(b.Index);
                 result.Add(b);
@@ -190,6 +191,71 @@ namespace PawfectPark.Systems
             if (!IsUnlocked(trick, affectionLevel) || Remaining(breed, trick.Id) > 0f) return false;
             readyAt[(breed, trick.Id)] = now() + trick.CooldownSeconds;
             return true;
+        }
+    }
+
+    /// <summary>Which missions are open, which are done, and what finishing one pays.</summary>
+    public sealed class MissionService
+    {
+        readonly SaveData save;
+        readonly UnlockService unlocks;
+        readonly IReadOnlyList<BreedDefinition> catalog;
+
+        public MissionService(SaveData save, UnlockService unlocks, IReadOnlyList<BreedDefinition> catalog)
+        {
+            this.save = save;
+            this.unlocks = unlocks;
+            this.catalog = catalog;
+        }
+
+        public bool IsDone(MissionId id) => save.missionsDone.Contains(id.ToString());
+        public int DoneCount => save.missionsDone.Count;
+
+        /// <summary>The dog unlock level the park is on (every earlier level is complete). 21 once all dogs are found.</summary>
+        public int DogLevel => unlocks.NextLocked?.Level ?? GameBalance.LevelCount + 1;
+
+        public bool IsLevelOpen(int level) => LockReason(level) == null;
+
+        /// <summary>Why a mission level is still closed, or null when it is open.</summary>
+        public string LockReason(int level)
+        {
+            if (level > 1)
+                foreach (var m in Missions.InLevel(level - 1))
+                    if (!IsDone(m.Id)) return $"Finish the level {level - 1} missions first";
+            int gate = Missions.LevelGate[level - 1];
+            if (DogLevel < gate) return $"Reach dog level {gate} in the park";
+            return null;
+        }
+
+        public bool IsOpen(MissionId id) => IsLevelOpen(Missions.Get(id).Level);
+
+        /// <summary>Open missions that have never been finished.</summary>
+        public int NewCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var m in Missions.All) if (!IsDone(m.Id) && IsOpen(m.Id)) n++;
+                return n;
+            }
+        }
+
+        public List<BreedDefinition> UnlockedDogs()
+        {
+            var list = new List<BreedDefinition>();
+            foreach (var b in catalog) if (unlocks.IsUnlocked(b.Index)) list.Add(b);
+            return list;
+        }
+
+        public List<BreedDefinition> BestTeam(MissionDefinition m) => Missions.BestTeam(m, UnlockedDogs());
+
+        /// <summary>Marks the mission done and returns the points it pays (a quarter on a replay).</summary>
+        public long Complete(MissionDefinition m, IReadOnlyList<BreedDefinition> team)
+        {
+            bool replay = IsDone(m.Id);
+            long reward = Missions.RewardFor(m, team, replay);
+            if (!replay) save.missionsDone.Add(m.Id.ToString());
+            return reward;
         }
     }
 }

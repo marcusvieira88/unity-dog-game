@@ -1,13 +1,13 @@
 {
   "dependencies": {
     "com.marcusvieira88.gamesdk": {
-      "version": "https://github.com/marcusvieira88/game-sdk.git?path=/unity/com.marcusvieira88.gamesdk#v0.1.0",
+      "version": "https://github.com/marcusvieira88/game-sdk.git?path=/unity/com.marcusvieira88.gamesdk#v0.2.0",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.unity.ugui": "2.0.0"
       },
-      "hash": "484e5e492118e95b838556e8332d00dc9ee7b047"
+      "hash": "a573917ad4420fdaf4be6da06ccdb5ec7f1ac5b3"
     },
     "com.unity.2d.animation": {
       "version": "13.0.6",

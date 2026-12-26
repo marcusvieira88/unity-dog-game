@@ -15,6 +15,19 @@ namespace PawfectPark.Dogs
         public DogController Selected { get; private set; }
         public int Count => dogs.Count;
         public IReadOnlyList<DogController> Dogs => dogs;
+        public DogSocial Social { get; private set; }
+        public BallPlay Ball { get; private set; }
+        public MissionRunner Missions { get; private set; }
+
+        void Awake()
+        {
+            Social = gameObject.AddComponent<DogSocial>();
+            Social.Init(this);
+            Ball = gameObject.AddComponent<BallPlay>();
+            Ball.Init(this);
+            Missions = gameObject.AddComponent<MissionRunner>();
+            Missions.Init(this);
+        }
 
         public void SpawnFromSave()
         {
@@ -39,6 +52,8 @@ namespace PawfectPark.Dogs
         {
             var dog = dogs.Find(d => d.Breed.Index == breedIndex);
             if (dog == null || dogs.Count <= 1) return false;
+            Social.Abort(dog);
+            if (Ball.Fetcher == dog) Ball.Abort();
             dogs.Remove(dog);
             Game.Save.yard.Remove(breedIndex);
             Game.Dirty = true;
@@ -76,6 +91,8 @@ namespace PawfectPark.Dogs
 
         public void ClearAll()
         {
+            Social.Abort();
+            Ball.Abort();
             foreach (var d in dogs) if (d != null) Destroy(d.gameObject);
             dogs.Clear();
             Selected = null;

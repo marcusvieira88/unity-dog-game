@@ -14,6 +14,7 @@ namespace PawfectPark.Ads
     /// <item>Rewarded: the "watch ad" button on the park screen appears whenever a rewarded ad is ready.</item>
     /// <item>Interstitial: shown at the game's natural pause (every 3rd unlock, after its popup).</item>
     /// <item>Banner: rendered at the bottom of the Collection screen.</item>
+    /// <item>Offer wall: the "Free points" button opens a full-page list of games to try; reaching a goal earns points.</item>
     /// <item>Rewards: credited through <see cref="IRewardSink"/>, which de-duplicates and saves, then acknowledged.</item>
     /// </list>
     /// This folder is its own assembly: delete it (and the package) and the game still builds and plays without ads.
@@ -25,6 +26,7 @@ namespace PawfectPark.Ads
 
         private IAdPlacementHost host;
         private Button watchButton;
+        private Button offersButton;
         private TMP_Text watchLabel;
         private RewardInfo readyReward;
         private bool fullscreenAdOpen;
@@ -55,6 +57,8 @@ namespace PawfectPark.Ads
             watchButton = host.BoostButtonSlot;
             watchLabel = watchButton.GetComponentInChildren<TMP_Text>(true);
             watchButton.onClick.AddListener(OnWatchClicked);
+            offersButton = host.OffersButtonSlot;
+            if (offersButton != null) offersButton.onClick.AddListener(OnOffersClicked);
             host.InterstitialOpportunity += OnInterstitialOpportunity;
 
             GameSdk.OnStatusChanged += OnStatusChanged;
@@ -62,6 +66,8 @@ namespace PawfectPark.Ads
             GameSdk.OnAdShown += OnAdShown;
             GameSdk.OnAdClosed += OnAdClosed;
             GameSdk.OnRewardGrantRequested += OnRewardGrantRequested;
+            GameSdk.OnOfferwallOpened += OnOfferwallOpened;
+            GameSdk.OnOfferwallClosed += OnOfferwallClosed;
 
             if (GameSdk.IsInitialized)
             {
@@ -84,6 +90,8 @@ namespace PawfectPark.Ads
             GameSdk.OnAdShown -= OnAdShown;
             GameSdk.OnAdClosed -= OnAdClosed;
             GameSdk.OnRewardGrantRequested -= OnRewardGrantRequested;
+            GameSdk.OnOfferwallOpened -= OnOfferwallOpened;
+            GameSdk.OnOfferwallClosed -= OnOfferwallClosed;
             if (host != null) host.InterstitialOpportunity -= OnInterstitialOpportunity;
             if (fullscreenAdOpen) Time.timeScale = timeScaleBeforeAd;
         }
@@ -98,6 +106,11 @@ namespace PawfectPark.Ads
             var show = !fullscreenAdOpen && GameSdk.IsAdReady(AdPlacement.Rewarded);
             if (watchButton.gameObject.activeSelf != show) watchButton.gameObject.SetActive(show);
             if (show && watchLabel != null) watchLabel.text = "<size=60%>WATCH AD</size>\n" + Describe(readyReward);
+            if (offersButton != null)
+            {
+                var offers = !fullscreenAdOpen && GameSdk.IsOfferwallAvailable;
+                if (offersButton.gameObject.activeSelf != offers) offersButton.gameObject.SetActive(offers);
+            }
         }
 
         private void OnStatusChanged(SdkStatus status)
@@ -125,6 +138,12 @@ namespace PawfectPark.Ads
 
         private void OnWatchClicked() => GameSdk.ShowRewarded("park_watch_button");
 
+        private void OnOffersClicked() => GameSdk.ShowOfferwall("park_offers_button");
+
+        // The offer wall covers the park like a full-screen ad, so the game pauses the same way.
+        private void OnOfferwallOpened() => Pause();
+        private void OnOfferwallClosed() => Resume();
+
         private void OnInterstitialOpportunity()
         {
             // Never force a wait: if nothing is loaded the player just keeps playing.
@@ -133,13 +152,20 @@ namespace PawfectPark.Ads
 
         private void OnAdShown(AdInfo ad)
         {
-            if (ad.Placement == AdPlacement.Banner || fullscreenAdOpen) return;
-            fullscreenAdOpen = true;
-            timeScaleBeforeAd = Time.timeScale;
-            Time.timeScale = 0f; // freezes combo and boost timers while the ad is on screen
+            if (ad.Placement != AdPlacement.Banner) Pause();
         }
 
-        private void OnAdClosed(AdInfo ad)
+        private void OnAdClosed(AdInfo ad) => Resume();
+
+        private void Pause()
+        {
+            if (fullscreenAdOpen) return;
+            fullscreenAdOpen = true;
+            timeScaleBeforeAd = Time.timeScale;
+            Time.timeScale = 0f; // freezes combo and boost timers while the ad or offer wall is on screen
+        }
+
+        private void Resume()
         {
             if (!fullscreenAdOpen) return;
             fullscreenAdOpen = false;

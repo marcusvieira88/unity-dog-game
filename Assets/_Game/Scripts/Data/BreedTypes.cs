@@ -5,6 +5,33 @@ namespace PawfectPark.Data
 {
     public enum SizeTier { Toy, Small, Medium, Large, Giant }
 
+    /// <summary>What a breed was originally bred for. Skills are derived from it (see <see cref="SkillRules"/>).</summary>
+    public enum BreedGroup
+    {
+        Companion,   // lap and family dogs
+        Terrier,     // diggers and pest hunters
+        ScentHound,  // follow a smell anywhere
+        Sighthound,  // built for speed
+        Herding,     // clever, tireless shepherds
+        Sporting,    // retrievers, spaniels and pointers
+        Working,     // guards, rescuers and cart dogs
+        Spitz,       // northern dogs: thick coats, sleds
+    }
+
+    /// <summary>Special talents a breed is famous for, on top of its group.</summary>
+    [Flags]
+    public enum Talent
+    {
+        None = 0,
+        Water = 1,      // loves swimming
+        Digger = 2,     // digs like a terrier
+        Rescue = 4,     // search and rescue history
+        Guard = 8,      // natural guardian
+        Sled = 16,      // pulls sleds
+        Lap = 32,       // champion cuddler
+        Performer = 64, // circus and show tricks
+    }
+
     public enum EarType { Pointy, Floppy, Rounded, Folded, Bat }
 
     public enum TailType { Straight, Whip, Fluffy, Curly, Short }
@@ -68,8 +95,20 @@ namespace PawfectPark.Data
         public int Index;
         public string Name;
         public SizeTier Tier;
+        /// <summary>Position in the unlock sequence (0 = starter dog). See <see cref="BreedCatalog.UnlockOrder"/>.</summary>
+        public int UnlockOrder;
+        /// <summary>Unlock level, starting at 1. A level opens one dog of each size, alternating small and big.</summary>
+        public int Level;
         public long Threshold;
+        public BreedGroup Group;
+        /// <summary>How quickly it learns, 1 to 5.</summary>
+        public int Smarts;
+        public Talent Talents;
         public BreedVisual Visual;
+        /// <summary>Stars (0–5) for every <see cref="SkillId"/>, filled by <see cref="SkillRules.Compute"/>.</summary>
+        public int[] Skills;
+
+        public int Stars(SkillId skill) => Skills[(int)skill];
 
         public override string ToString() => $"#{Index + 1} {Name} ({Tier})";
     }

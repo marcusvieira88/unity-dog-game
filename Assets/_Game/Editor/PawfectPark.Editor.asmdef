@@ -1,0 +1,19 @@
+{
+    "name": "PawfectPark.Editor",
+    "rootNamespace": "PawfectPark.EditorTools",
+    "references": [
+        "PawfectPark",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

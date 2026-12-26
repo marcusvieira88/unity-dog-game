@@ -25,6 +25,9 @@ namespace PawfectPark.Integration
         /// <summary>"2x points" button on the Park screen (hidden until used).</summary>
         Button BoostButtonSlot { get; }
 
+        /// <summary>"Free points" button on the Park screen, above the boost slot (hidden until used).</summary>
+        Button OffersButtonSlot { get; }
+
         /// <summary>Raised at a natural pause (after every 3rd unlock, once its popup is closed) where an interstitial fits.</summary>
         event Action InterstitialOpportunity;
     }

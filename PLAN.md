@@ -1,6 +1,8 @@
 # Pawfect Park: Unity game plan
 
-A small, casual 2D Unity game. You pet dogs and teach them tricks to earn points. As your points grow, new breeds join the park, from tiny toy dogs up to giant breeds. There are 50 breeds in total.
+A small, casual 2D Unity game. You pet dogs and teach them tricks to earn points. As your points grow, new breeds join the park, from tiny toy dogs up to giant breeds. The first version had 50 breeds; it now has 100.
+
+> **Later additions** (see the README for the current design): 100 breeds in 20 levels, 30 skills derived from each breed's traits, 12 park missions that need a team with the right skills, ball play (tap the grass to throw), butt sniffs and squabbles between dogs, and a bark pitch that follows each breed's body size.
 
 The game has a second job. It is the host app for the ad SDK we build afterwards (see `../game-sdk/PLAN.md`), so it ships with clean hooks for an SDK to plug into.
 
@@ -56,7 +58,10 @@ Unlock thresholds follow `threshold(i) = round(25 × 1.22^(i-1))`, curve-tuned i
 - **Settings:** sound on/off, reset save.
 - **Reserved SDK spots:** a banner area at the bottom of Collection, a "2x boost" button slot on Park, and an interstitial moment after every 3rd unlock. These stay empty or hidden until the SDK exists.
 
-### The 50 breeds (ordered by unlock)
+### The first 50 breeds (ordered by unlock)
+
+The catalog later grew to 100: 50 more breeds were appended after these, including the Borzoi. See `BreedCatalog.cs`.
+
 - **Toy (10):** Chihuahua, Pomeranian, Yorkshire Terrier, Maltese, Toy Poodle, Papillon, Shih Tzu, Pug, Pekingese, Italian Greyhound
 - **Small (12):** Dachshund, French Bulldog, Beagle, Jack Russell Terrier, Cavalier King Charles Spaniel, Boston Terrier, Miniature Schnauzer, West Highland Terrier, Pembroke Welsh Corgi, Shiba Inu, Bichon Frise, Cocker Spaniel
 - **Medium (14):** Border Collie, Australian Shepherd, Bulldog, Basset Hound, Whippet, Siberian Husky, Dalmatian, Samoyed, Shar Pei, Chow Chow, Brittany, Staffordshire Bull Terrier, Vizsla, Keeshond

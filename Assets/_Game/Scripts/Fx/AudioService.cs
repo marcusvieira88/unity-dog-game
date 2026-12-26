@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PawfectPark.Data;
 using UnityEngine;
 
 namespace PawfectPark.Audio
@@ -9,7 +10,11 @@ namespace PawfectPark.Audio
     public sealed class AudioService : MonoBehaviour
     {
         const int Rate = 44100;
+        const int VoicePool = 8;
         readonly Dictionary<Sfx, AudioClip> clips = new Dictionary<Sfx, AudioClip>();
+        readonly Dictionary<(DogSound, SizeTier), AudioClip> dogClips = new Dictionary<(DogSound, SizeTier), AudioClip>();
+        readonly List<AudioSource> voices = new List<AudioSource>();
+        int nextVoice;
         AudioSource source;
         public bool Enabled { get; set; } = true;
 
@@ -23,6 +28,46 @@ namespace PawfectPark.Audio
             clips[Sfx.Unlock] = Make("unlock", 0.9f, t => Arp(t, new[] { 523f, 659f, 784f, 1046f }, 0.13f, Wave.Triangle) * Env(t, 0.9f, 0.01f) * 0.7f);
             clips[Sfx.LevelUp] = Make("levelup", 0.6f, t => Arp(t, new[] { 659f, 880f, 1318f }, 0.1f, Wave.Sine) * Env(t, 0.6f, 0.005f) * 0.7f);
             clips[Sfx.Click] = Make("click", 0.05f, t => Sweep(t, 0.05f, 900f, 600f, Wave.Sine) * Env(t, 0.05f, 0.002f) * 0.5f);
+
+            // dog voices: one clip per sound and size tier, pitch-varied per breed at play time
+            foreach (DogSound s in System.Enum.GetValues(typeof(DogSound)))
+            foreach (SizeTier tier in System.Enum.GetValues(typeof(SizeTier)))
+            {
+                var data = DogVoice.Render(s, tier, Rate, 17 + (int)s * 7 + (int)tier);
+                var clip = AudioClip.Create($"dog_{s}_{tier}", data.Length, 1, Rate, false);
+                clip.SetData(data, 0);
+                dogClips[(s, tier)] = clip;
+            }
+            for (int i = 0; i < VoicePool; i++)
+            {
+                var v = gameObject.AddComponent<AudioSource>();
+                v.playOnAwake = false;
+                voices.Add(v);
+            }
+        }
+
+        /// <summary>
+        /// A dog vocalisation. <paramref name="voicePitch"/> is the breed's own pitch (≈0.9–1.1),
+        /// <paramref name="worldX"/> pans it left/right so you can hear which dog it was.
+        /// </summary>
+        public void PlayDog(DogSound sound, SizeTier tier, float voicePitch, float worldX, float delay = 0f, float volume = 0.55f)
+        {
+            if (!Enabled || voices.Count == 0 || !dogClips.TryGetValue((sound, tier), out var clip)) return;
+            AudioSource v = null;
+            for (int i = 0; i < voices.Count && v == null; i++)
+            {
+                var c = voices[(nextVoice + i) % voices.Count];
+                if (!c.isPlaying) v = c;
+            }
+            if (v == null) v = voices[nextVoice % voices.Count]; // all busy: steal the oldest
+            nextVoice = (voices.IndexOf(v) + 1) % voices.Count;
+
+            v.Stop();
+            v.clip = clip;
+            v.volume = volume;
+            v.pitch = Mathf.Clamp(voicePitch * Random.Range(0.99f, 1.01f), 0.5f, 2f); // tiny variation, never enough to swap two sizes
+            v.panStereo = Mathf.Clamp(worldX / 9f, -0.75f, 0.75f);
+            if (delay > 0f) v.PlayDelayed(delay); else v.Play();
         }
 
         public void Play(Sfx sfx, float pitch = 1f)

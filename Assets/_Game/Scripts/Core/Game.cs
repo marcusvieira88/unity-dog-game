@@ -18,6 +18,7 @@ namespace PawfectPark.Core
         public static ComboTracker Combo;
         public static AffectionService Affection;
         public static UnlockService Unlocks;
+        public static MissionService Missions;
         public static TrickService Tricks;
         public static GameFlow Flow;
         public static YardManager Yard;
@@ -29,7 +30,7 @@ namespace PawfectPark.Core
 
         public static void Reset()
         {
-            Save = null; SaveService = null; Score = null; Combo = null; Affection = null; Unlocks = null;
+            Save = null; SaveService = null; Score = null; Combo = null; Affection = null; Unlocks = null; Missions = null;
             Tricks = null; Flow = null; Yard = null; Fx = null; Audio = null; Portraits = null; Ui = null;
             Dirty = false;
         }

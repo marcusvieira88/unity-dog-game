@@ -40,10 +40,11 @@ namespace PawfectPark.Core
             Game.Score = new ScoreService(Game.Save, () => Time.time);
             Game.Combo = new ComboTracker(() => Time.time);
             Game.Affection = new AffectionService(Game.Save);
-            Game.Unlocks = new UnlockService(Game.Save, BreedCatalog.All);
+            Game.Unlocks = new UnlockService(Game.Save, BreedCatalog.UnlockOrder);
             Game.Tricks = new TrickService(() => Time.time);
             Game.Flow = new GameFlow();
             Game.Unlocks.CollectNewUnlocks(Game.Save.points); // catch up silently (e.g. after a balance change)
+            Game.Missions = new MissionService(Game.Save, Game.Unlocks, BreedCatalog.All);
 
             // ---- world
             cam = SetupCamera();
@@ -107,7 +108,7 @@ namespace PawfectPark.Core
 
         void HandlePointer()
         {
-            if (Game.Ui.IsModalOpen) return;
+            if (Game.Ui.IsModalOpen || MissionRunner.IsRunning) return;
 
             Vector2 screen;
             bool pressed = false;
@@ -131,7 +132,13 @@ namespace PawfectPark.Core
 
             Vector2 world = cam.ScreenToWorldPoint(screen);
             var dog = Game.Yard.DogAt(world);
-            if (dog == null) return;
+            if (dog == null)
+            {
+                // a tap on the grass throws the ball
+                if (world.y > YardManager.Bounds.yMin - 1.2f && world.y < YardManager.Bounds.yMax + 1.2f)
+                    Game.Yard.Ball.Throw(world);
+                return;
+            }
             Game.Yard.Select(dog);
             Game.Flow.Pet(dog);
         }

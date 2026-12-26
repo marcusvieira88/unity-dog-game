@@ -9,26 +9,100 @@ namespace PawfectPark.Tests
     public class BreedCatalogTests
     {
         [Test]
-        public void HasFiftyBreedsInTierOrder()
+        public void HasHundredBreedsAcrossTheSizes()
         {
-            Assert.AreEqual(50, BreedCatalog.Count);
+            Assert.AreEqual(100, BreedCatalog.Count);
             int[] perTier = new int[5];
-            SizeTier last = SizeTier.Toy;
-            foreach (var b in BreedCatalog.All)
+            foreach (var b in BreedCatalog.All) perTier[(int)b.Tier]++;
+            CollectionAssert.AreEqual(new[] { 20, 24, 28, 20, 8 }, perTier);
+
+            // saves store list positions, so the first 50 never move and new breeds are appended after them;
+            // each half is in size order
+            for (int half = 0; half < 2; half++)
             {
-                Assert.GreaterOrEqual((int)b.Tier, (int)last, $"{b.Name} is out of tier order");
-                last = b.Tier;
-                perTier[(int)b.Tier]++;
+                SizeTier last = SizeTier.Toy;
+                for (int i = half * 50; i < half * 50 + 50; i++)
+                {
+                    var b = BreedCatalog.Get(i);
+                    Assert.AreEqual(i, b.Index);
+                    Assert.GreaterOrEqual((int)b.Tier, (int)last, $"{b.Name} is out of tier order");
+                    last = b.Tier;
+                }
             }
-            CollectionAssert.AreEqual(new[] { 10, 12, 14, 10, 4 }, perTier);
+            Assert.AreEqual("Chihuahua", BreedCatalog.Get(0).Name, "the starter dog keeps index 0");
         }
 
         [Test]
-        public void ThresholdsStartAtZeroAndStrictlyIncrease()
+        public void IncludesBorzoiAndSaintBernard()
         {
-            Assert.AreEqual(0, BreedCatalog.Get(0).Threshold);
-            for (int i = 1; i < BreedCatalog.Count; i++)
-                Assert.Greater(BreedCatalog.Get(i).Threshold, BreedCatalog.Get(i - 1).Threshold, $"breed {i}");
+            bool borzoi = false, saint = false;
+            foreach (var b in BreedCatalog.All)
+            {
+                if (b.Name == "Borzoi") { borzoi = true; Assert.AreEqual(BreedGroup.Sighthound, b.Group); Assert.AreEqual(SizeTier.Large, b.Tier); }
+                if (b.Name == "Saint Bernard") { saint = true; Assert.AreEqual(SizeTier.Giant, b.Tier); Assert.IsTrue((b.Talents & Talent.Rescue) != 0); }
+            }
+            Assert.IsTrue(borzoi && saint);
+        }
+
+        [Test]
+        public void ThresholdsStartAtZeroAndStrictlyIncreaseInUnlockOrder()
+        {
+            var order = BreedCatalog.UnlockOrder;
+            Assert.AreEqual(BreedCatalog.Get(0), order[0], "the starter dog unlocks first");
+            Assert.AreEqual(0, order[0].Threshold);
+            for (int i = 1; i < order.Count; i++)
+            {
+                Assert.AreEqual(i, order[i].UnlockOrder);
+                Assert.Greater(order[i].Threshold, order[i - 1].Threshold, $"unlock {i}");
+            }
+        }
+
+        [Test]
+        public void UnlockOrderCoversEveryBreedOnce()
+        {
+            var seen = new System.Collections.Generic.HashSet<int>();
+            foreach (var b in BreedCatalog.UnlockOrder) Assert.IsTrue(seen.Add(b.Index), b.Name);
+            Assert.AreEqual(BreedCatalog.Count, seen.Count);
+        }
+
+        [Test]
+        public void LevelsAlternateSmallAndBigDogs()
+        {
+            // Toy, Large, Small, Medium, Medium: smallest, biggest, next smallest, next biggest, …
+            CollectionAssert.AreEqual(
+                new[] { SizeTier.Toy, SizeTier.Large, SizeTier.Small, SizeTier.Medium, SizeTier.Medium },
+                GameBalance.LevelTiers(0));
+            CollectionAssert.AreEqual(
+                new[] { SizeTier.Toy, SizeTier.Giant, SizeTier.Small, SizeTier.Large, SizeTier.Medium },
+                GameBalance.LevelTiers(2));
+
+            // every level opens with its smallest dog, then its biggest
+            for (int level = 1; level <= GameBalance.LevelCount; level++)
+            {
+                var tiers = new System.Collections.Generic.List<SizeTier>();
+                foreach (var b in BreedCatalog.InLevel(level)) tiers.Add(b.Tier);
+                var sorted = new System.Collections.Generic.List<SizeTier>(tiers);
+                sorted.Sort();
+                Assert.AreEqual(sorted[0], tiers[0], $"level {level} starts small");
+                Assert.AreEqual(sorted[sorted.Count - 1], tiers[1], $"level {level} goes big second");
+                Assert.AreEqual(sorted[1], tiers[2], $"level {level} goes small again third");
+            }
+        }
+
+        [Test]
+        public void EachLevelHasFiveDogsAndEverySizeUpToLarge()
+        {
+            for (int level = 1; level <= GameBalance.LevelCount; level++)
+            {
+                var tiers = new System.Collections.Generic.List<SizeTier>();
+                foreach (var b in BreedCatalog.InLevel(level)) tiers.Add(b.Tier);
+                Assert.AreEqual(GameBalance.BreedsPerLevel, tiers.Count, $"level {level}");
+                foreach (var t in new[] { SizeTier.Toy, SizeTier.Small, SizeTier.Medium, SizeTier.Large })
+                    CollectionAssert.Contains(tiers, t, $"level {level} has no {t} dog");
+            }
+            // a level only starts once the previous one is complete
+            var order = BreedCatalog.UnlockOrder;
+            for (int i = 1; i < order.Count; i++) Assert.GreaterOrEqual(order[i].Level, order[i - 1].Level);
         }
 
         [Test]
@@ -117,11 +191,13 @@ namespace PawfectPark.Tests
         {
             var save = new SaveData();
             save.Normalize(BreedCatalog.Count);
-            var unlocks = new UnlockService(save, BreedCatalog.All);
-            var first = unlocks.CollectNewUnlocks(BreedCatalog.Get(3).Threshold);
-            Assert.AreEqual(3, first.Count); // breeds 1, 2, 3 (0 is the starter)
-            Assert.AreEqual(0, unlocks.CollectNewUnlocks(BreedCatalog.Get(3).Threshold).Count);
-            Assert.AreEqual(BreedCatalog.Get(4), unlocks.NextLocked);
+            var order = BreedCatalog.UnlockOrder;
+            var unlocks = new UnlockService(save, order);
+            var first = unlocks.CollectNewUnlocks(order[3].Threshold);
+            Assert.AreEqual(3, first.Count); // unlocks 1, 2, 3 (0 is the starter)
+            CollectionAssert.AreEqual(new[] { order[1], order[2], order[3] }, first);
+            Assert.AreEqual(0, unlocks.CollectNewUnlocks(order[3].Threshold).Count);
+            Assert.AreEqual(order[4], unlocks.NextLocked);
         }
 
         [Test]

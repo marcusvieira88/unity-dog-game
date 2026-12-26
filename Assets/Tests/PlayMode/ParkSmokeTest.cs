@@ -61,8 +61,8 @@ namespace PawfectPark.Tests
             Assert.AreEqual(beforeReward + 100, Game.Score.Points);
 
             // reaching a threshold unlocks and adds a new dog
-            Game.Flow.GrantPoints(BreedCatalog.Get(1).Threshold, "Test");
-            Assert.IsTrue(Game.Unlocks.IsUnlocked(1));
+            Game.Flow.GrantPoints(BreedCatalog.UnlockOrder[1].Threshold, "Test");
+            Assert.IsTrue(Game.Unlocks.IsUnlocked(BreedCatalog.UnlockOrder[1].Index));
             Assert.Greater(Game.Yard.Count, 1, "new friends join the park");
             Assert.LessOrEqual(Game.Yard.Count, GameBalance.MaxYardDogs);
 

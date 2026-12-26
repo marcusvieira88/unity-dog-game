@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace PawfectPark.UI
 {
-    /// <summary>Grid of all 50 breeds, grouped by size. Tap an unlocked breed to add/remove it from the park.</summary>
+    /// <summary>Grid of all 100 breeds, grouped by size, with each dog's best skills. Tap a dog to see all its skills.</summary>
     public sealed class CollectionView
     {
         readonly GameObject rootGo;
@@ -16,12 +16,14 @@ namespace PawfectPark.UI
         readonly List<Card> cards = new List<Card>();
         public RectTransform BannerSlot { get; }
         public bool IsOpen => rootGo.activeSelf;
+        /// <summary>Called when an unlocked dog's card is tapped (opens the dog's details).</summary>
+        public System.Action<BreedDefinition> DogClicked;
 
         sealed class Card
         {
             public BreedDefinition Breed;
             public Image Background, Portrait;
-            public TextMeshProUGUI Name, Sub;
+            public TextMeshProUGUI Name, Sub, Skills;
         }
 
         public CollectionView(RectTransform parent)
@@ -35,7 +37,7 @@ namespace PawfectPark.UI
 
             title = UiKit.Text(panel, "Title", "Your pack", 52, UiKit.Ink, TextAlignmentOptions.Left);
             title.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(48, -28), new Vector2(900, 64));
-            var subtitle = UiKit.Text(panel, "Subtitle", "Tap a dog to bring it to the park (up to 4 at a time).", 26, UiKit.InkSoft, TextAlignmentOptions.Left, FontStyles.Normal);
+            var subtitle = UiKit.Text(panel, "Subtitle", "Tap a dog to see its skills and bring it to the park (up to 4 at a time).", 26, UiKit.InkSoft, TextAlignmentOptions.Left, FontStyles.Normal);
             subtitle.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(50, -94), new Vector2(1000, 34));
 
             var close = UiKit.Button(panel, "Close", "Close", UiKit.Orange, Close, 30);
@@ -82,7 +84,7 @@ namespace PawfectPark.UI
 
                 var grid = UiKit.Rect(content, "Grid");
                 var g = grid.gameObject.AddComponent<GridLayoutGroup>();
-                g.cellSize = new Vector2(240, 270);
+                g.cellSize = new Vector2(240, 350);
                 g.spacing = new Vector2(16, 16);
                 g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
                 g.constraintCount = 6;
@@ -104,9 +106,13 @@ namespace PawfectPark.UI
 
             c.Portrait = UiKit.Image(c.Background.transform, "Portrait", Color.white, null);
             c.Portrait.preserveAspect = true;
-            c.Portrait.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(190, 180));
+            c.Portrait.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(180, 165));
             c.Name = UiKit.Text(c.Background.transform, "Name", "", 24, UiKit.Ink);
-            c.Name.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 42), new Vector2(228, 32));
+            c.Name.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 136), new Vector2(228, 32));
+            // best three skills, e.g. "Sniffing ★★★★★"
+            c.Skills = UiKit.Text(c.Background.transform, "Skills", "", 18, UiKit.Ink, TextAlignmentOptions.Top, FontStyles.Normal);
+            c.Skills.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 42), new Vector2(228, 92));
+            c.Skills.lineSpacing = 4f;
             c.Name.enableAutoSizing = true;
             c.Name.fontSizeMin = 16;
             c.Name.fontSizeMax = 24;
@@ -123,6 +129,7 @@ namespace PawfectPark.UI
                 Game.Ui.Toast($"Reach {Fmt.Points(c.Breed.Threshold)} points to meet this friend.");
                 return;
             }
+            if (DogClicked != null) { DogClicked(c.Breed); return; }
             if (Game.Yard.Contains(i))
             {
                 if (!Game.Yard.Remove(i)) Game.Ui.Toast("Keep at least one dog in the park!");
@@ -162,10 +169,20 @@ namespace PawfectPark.UI
                 c.Portrait.sprite = Game.Portraits.Get(i);
                 c.Portrait.color = unlocked ? Color.white : new Color(0.3f, 0.22f, 0.17f, 0.35f);
                 c.Name.text = unlocked ? c.Breed.Name : "???";
-                c.Sub.text = !unlocked ? $"{Fmt.Points(c.Breed.Threshold)} pts" : inYard ? "In the park" : "Tap to bring";
+                c.Skills.text = unlocked ? SkillLines(c.Breed, 3) : $"Level {c.Breed.Level}";
+                c.Skills.color = unlocked ? UiKit.Ink : UiKit.InkSoft;
+                c.Sub.text = !unlocked ? $"{Fmt.Points(c.Breed.Threshold)} pts" : inYard ? "In the park" : "Tap for skills";
                 c.Sub.color = inYard ? UiKit.Green : UiKit.InkSoft;
                 c.Background.color = inYard ? ColorUtil.Hex("#E9F8EC") : (unlocked ? Color.white : UiKit.CreamDark);
             }
+        }
+
+        /// <summary>"Sniffing ★★★★★" lines for the breed's best skills.</summary>
+        public static string SkillLines(BreedDefinition b, int count)
+        {
+            var lines = new List<string>();
+            foreach (var s in Skills.Top(b, count)) lines.Add($"{Skills.Name(s)} <size=85%>{Skills.StarText(b.Stars(s))}</size>");
+            return string.Join("\n", lines);
         }
     }
 
@@ -191,18 +208,18 @@ namespace PawfectPark.UI
             title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(640, 80));
 
             var glow = UiKit.Image(card, "Glow", UiKit.Gold.WithAlpha(0.35f), Art.ProceduralShapes.Circle);
-            glow.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -320), new Vector2(420, 420));
+            glow.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(380, 380));
             portrait = UiKit.Image(card, "Portrait", Color.white, null);
             portrait.preserveAspect = true;
-            portraitRt = portrait.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -320), new Vector2(380, 380));
+            portraitRt = portrait.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(340, 340));
 
             nameText = UiKit.Text(card, "Name", "", 50, UiKit.Ink);
-            nameText.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 236), new Vector2(660, 64));
+            nameText.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 262), new Vector2(660, 64));
             nameText.enableAutoSizing = true;
             nameText.fontSizeMin = 28;
             nameText.fontSizeMax = 50;
-            tierText = UiKit.Text(card, "Tier", "", 28, UiKit.InkSoft, TextAlignmentOptions.Center, FontStyles.Normal);
-            tierText.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 160), new Vector2(660, 70));
+            tierText = UiKit.Text(card, "Tier", "", 26, UiKit.InkSoft, TextAlignmentOptions.Center, FontStyles.Normal);
+            tierText.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 156), new Vector2(660, 100));
             tierText.textWrappingMode = TextWrappingModes.Normal;
             tierText.overflowMode = TextOverflowModes.Overflow;
 
@@ -232,7 +249,10 @@ namespace PawfectPark.UI
             nameText.text = b.Name;
             bool inYard = Game.Yard.Contains(b.Index);
             int per = GameBalance.TierBasePoints[(int)b.Tier];
+            var best = new List<string>();
+            foreach (var s in Skills.Top(b, 3)) best.Add(Skills.Name(s));
             tierText.text = $"{GameBalance.TierLabel(b.Tier)} dog · {per} {(per == 1 ? "pt" : "pts")} per pet" +
+                            (best.Count > 0 ? $"\nGreat at: {string.Join(", ", best)}" : "") +
                             (inYard ? "" : "\nThe park is full: add it from the Collection");
             Game.Fx.Confetti(70);
             Game.Audio.Play(Audio.Sfx.Unlock);
